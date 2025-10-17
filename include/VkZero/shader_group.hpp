@@ -2,6 +2,7 @@
 
 #include "shader.hpp"
 #include <tuple>
+#include <type_traits>
 #include <vector>
 
 namespace VkZero {
@@ -178,24 +179,51 @@ public:
             {sizeof(typename PushConstants::Structure), PushConstants::shaderStages}...}) {}
 };
 
+/**
+ * @class ShaderGroupBase 
+ * @brief Internal base class for ShaderGroup - not intended for direct use
+ * 
+ * @private
+ * This class handles the underlying implementation details for ShaderGroup.
+ * Users should use ShaderGroup template instead.
+ */
 struct ShaderGroupBase
 {
+private:
   ShaderGroupBase(std::vector<struct ShaderImpl_T*> shaders, struct ShaderPushConstantsImpl_T* pushConstants, std::vector<AttachmentImpl_T*> attachments);
   struct ShaderGroupImpl* impl;
+
+  // Allow ShaderGroup Access
+  template <typename PushConstants, typename... Shaders>
+  friend class ShaderGroup;
 };
 
 /**
  * @class ShaderGroup
+ * @brief Groups multiple shaders with shared push constants and validates binding compatibility
  * 
- * A ShaderGroup is a group of shaders used for a pipeline. The shader args can include push constant data, and shader data.
- * ShaderGroup can be applied to any pipeline.
+ * @tparam PushConstants Type derived from ShaderPushConstantsBase for shared uniform data
+ * @tparam Shaders One or more shader types derived from ShaderBase
  * 
- * @tparam ShaderPushConstants A single ShaderPushConstants<...> object can be added to the template args
- * @tparam Shaders Shaders of type Shader<...> can be added to template args
+ * validation Compile-time checks:
+ * - At least one shader provided
+ * - PushConstants derives from ShaderPushConstantsBase  
+ * - All shaders derive from ShaderBase
+ * - No binding conflicts between shaders
  * 
+ * @param pushConstants Shared uniform data accessible by all shaders
+ * @param shaders Shader instances (order must match template parameters)
  */
-template <typename ShaderPushConstants, typename... Shaders>
-class ShaderGroup : public ShaderGroupBase {
+template <typename PushConstants, typename... Shaders>
+class ShaderGroup : protected ShaderGroupBase {
+  static_assert(sizeof...(Shaders) > 0, "ShaderGroup must contain at least one shader");
+
+  // Validate types of PushConstants
+  static_assert(std::is_base_of_v<ShaderPushConstantsBase, PushConstants>, "PushConstants Object be of type ShaderPushConstants");
+
+  // Validate types of Shaders
+  static_assert((std::is_base_of_v<ShaderBase, Shaders> && ...), "All Shaders Objects must be of type Shader");
+
   // Validate that all shader bindings are compatible
   static_assert(
       ShaderGroupDetails::shader_binding_validator<Shaders...>::value,
@@ -204,12 +232,12 @@ class ShaderGroup : public ShaderGroupBase {
 
 public:
   using shaders = std::tuple<Shaders...>;
-  using Attachments =
-      ShaderGroupDetails::attachment_collector<shaders>::value;
+  using Attachments = typename ShaderGroupDetails::attachment_collector<shaders>::value;
 
   // Constructor: takes push constants and shader instances
-  ShaderGroup(ShaderPushConstants &pushConstants, Shaders &...shaders)
+  ShaderGroup(PushConstants &pushConstants, Shaders &...shaders)
       : ShaderGroupBase({shaders.impl...},
                         pushConstants.impl, GetAttachments<Attachments>::get()) {}
 };
+
 } // namespace VkZero
