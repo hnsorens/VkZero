@@ -1,0 +1,7 @@
+*.spv
+*.so
+*.
+*.json
+!README
+!LICENSE
+!Makefile
