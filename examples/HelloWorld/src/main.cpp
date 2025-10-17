@@ -32,16 +32,14 @@ int main()
   VkZero::Window window{1080, 1920, "Hello World"};
   ShaderLibrary shaders;
 
-  using PushConstant = VkZero::ShaderPushConstants<>;
-  using ShaderGroup = VkZero::ShaderGroup<PushConstant, main_vert, main_frag>;
+  using ShaderGroup = VkZero::ShaderGroup<main_vert, main_frag>;
   using ShaderResourceBindings = VkZero::ShaderResourceSet<>;
   using GraphicsPipeline = VkZero::GraphicsPipeline<ShaderGroup, ShaderResourceBindings>;
   using RenderpassResourceSet = VkZero::RenderPassResourceSet<VkZero::RenderPassResource<"output">>;
   using RenderPass = VkZero::GraphicsRenderpass<RenderpassResourceSet, GraphicsPipeline>;
   using Frame = VkZero::Frame<RenderPass>;
 
-  PushConstant pushConstant;
-  ShaderGroup group{pushConstant, shaders.get<"vert">(), shaders.get<"frag">()};
+  ShaderGroup group{shaders.get<"vert">(), shaders.get<"frag">()};
   ShaderResourceBindings bindings;
   GraphicsPipeline pipeline{group, bindings};
   RenderpassResourceSet attachments{
